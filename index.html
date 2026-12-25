@@ -492,16 +492,31 @@
 
     async function init() {
       try {
-        const res = await fetch("index.json");
+        let res = await fetch("files.json");
+        if (!res.ok) {
+          res = await fetch("index.json");
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        items = Array.isArray(data.items)
-          ? data.items
-          : Array.isArray(data.poets)
-            ? data.poets
-            : Array.isArray(data)
-              ? data
-              : [];
+
+        const rawList = Array.isArray(data)
+          ? data
+          : Array.isArray(data.items)
+            ? data.items
+            : Array.isArray(data.poets)
+              ? data.poets
+              : Array.isArray(data.files)
+                ? data.files
+                : [];
+
+        items = rawList.map(entry => {
+          if (typeof entry === "string") {
+            const cleanName = entry.split("/").pop().replace(/\.txt$/i, "");
+            return { name: cleanName, file: entry };
+          }
+          return entry;
+        });
+
         const totalCount = items.reduce((sum, item) => sum + (Number(item.count) || 0), 0);
         metaEl.textContent = totalCount > 0
           ? `項目: ${items.length}件 / 合計: ${totalCount}`
@@ -512,7 +527,7 @@
           preloadAllTexts();
         }
       } catch (err) {
-        metaEl.textContent = "index.json の読み込みに失敗しました。";
+        metaEl.textContent = "files.json / index.json の読み込みに失敗しました。";
         contentEl.textContent = String(err);
       }
     }
